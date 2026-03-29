@@ -1,3 +1,31 @@
 <resources>
     <string name="app_name">BikeRentingApp</string>
+    <string name="home">Home</string>
+    <string name="date_info">Date and Customer Information</string>
+    <string name="category">Choose category</string>
+    <string name="detail">Choose type, model and size</string>
+    <string name="summary">Your Choice</string>
+    <string name="payment">Payment</string>
+    <string name="pay_now">Pay now: %.2f kr</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="cancel">Cancel</string>
+    <string name="start_order">Start Order</string>
+    <string name="rent_from_date">Rent from date:</string>
+    <string name="number_of_days">Number of Days</string>
+    <string name="height_in_cm">Height in cm</string>
+    <string name="adult">Adult</string>
+    <string name="age_in_year">Age in year</string>
+    <string name="recommended_size_based_on_your_height">Recommended size based on your height</string>
+    <string name="frame_size_cm">Frame size: %1$s - %2$s cm (%3$s)</string>
+    <string name="control_your_choice_before_you_go_to_payment">Control your choice before you go to payment</string>
+    <string name="wheel_age_r_height_cm">Wheel: %1$d\". Age: %2$d - %3$d år. Height: %4$d - %5$d cm.</string>
+    <string name="bike_brand">Bike Brand</string>
+    <string name="model">Model</string>
+    <string name="electric">Electric</string>
+    <string name="size">Size</string>
+    <string name="rent_date_from">Rent date from</string>
+    <string name="total_price">Total price</string>
+    <string name="bike_logo">Bike Logo</string>
+    <string name="choose_date">Choose date</string>
 </resources>
