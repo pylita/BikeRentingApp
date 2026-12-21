@@ -35,7 +35,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.bikerentingapp.data.DataSource
 import com.example.bikerentingapp.screens.CategoryScreen
 import com.example.bikerentingapp.screens.DetailScreen
 import com.example.bikerentingapp.screens.HomeScreen
@@ -50,14 +49,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.bikerentingapp.R
 
-enum class BikeRentingScreen(@StringRes val title: Int) {
+/*enum class BikeRentingScreen(@StringRes val title: Int) {
     Home(title = R.string.home),
     DateInfo(title = R.string.date_info),
     Category(title = R.string.category),
     Detail(title = R.string.detail),
     Summary(title = R.string.summary),
     Payment(title = R.string.payment)
+}
+
+ */
+enum class BikeRentingScreen(@StringRes val title: Int) {
+    Home(R.string.home),
+    DateInfo(R.string.date_info),
+    Category(R.string.category),
+    Detail(R.string.detail),
+    Summary(R.string.summary),
+    Payment(R.string.payment)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,37 +103,28 @@ fun BikeRentingAppBar(
     )
 }
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BikeRentingApp(
-    viewModel: BikeRentalViewModel = viewModel(),
+    // Use hiltViewModel() so Hilt can inject the Repository into the ViewModel
+    viewModel: BikeRentalViewModel = hiltViewModel(),
     navController: NavHostController = rememberNavController()
 ) {
-
     val context = LocalContext.current
-    Scaffold(
-        topBar = {
-            BikeRentingAppBar(
-            )
-        }
-    ) { innerPadding ->
-        val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
 
-        /**
-         * A NavHost is a Composable that
-         * displays other composable destinations, based on a given route.
-         */
+    Scaffold(
+        topBar = { BikeRentingAppBar() }
+    ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = BikeRentingScreen.Home.name,
             modifier = Modifier.padding(innerPadding)
         ) {
+            // --- HOME SCREEN ---
             composable(route = BikeRentingScreen.Home.name) {
                 HomeScreen(
-                    onStartButtonClicked = {
-                        navController.navigate(BikeRentingScreen.DateInfo.name)
-                    },
+                    onStartButtonClicked = { navController.navigate(BikeRentingScreen.DateInfo.name) },
                     onCancelButtonClicked = {
                         viewModel.resetSelection()
                         (context as Activity).finish()
@@ -130,92 +132,83 @@ fun BikeRentingApp(
                 )
             }
 
+            // --- DATE & USER INFO SCREEN ---
             composable(route = BikeRentingScreen.DateInfo.name) {
-                //val context = LocalContext.current
                 DateInfoScreen(
-                    selectedDate = uiState.customerSelection.startDate,
-                    onDateChange = { newDate -> viewModel.setStartDate(newDate) },
-                    numOfDays = uiState.customerSelection.numberOfDays,
-                    onDurationChange = { newDuration -> viewModel.setNumOfDays(newDuration) },
-                    isAdult = uiState.customerSelection.isAdult,
+                    uiState = uiState,
+                    onDateChange = { viewModel.setStartDate(it) },
+                    onDurationChange = { viewModel.setNumOfDays(it) },
                     ageGroup = viewModel.ageOptions,
                     onAgeGroupChange = { selected ->
-                        viewModel.setIsAdult(selected == "Adult") },
-                    kidAge = uiState.customerSelection.age,
-                    onAgeChange = { newAge -> viewModel.setAge(newAge)},
-                    height = uiState.customerSelection.height,
-                    onHeightChange = { newHeight -> viewModel.setHeight(newHeight)},
+                        viewModel.setIsAdult(selected == "Adult")
+                    },
+                    onAgeChange = { viewModel.setAge(it) },
+                    onHeightChange = { viewModel.setHeight(it) },
                     onHomeClicked = { navController.navigate(BikeRentingScreen.Home.name) },
                     onNextButtonClicked = { navController.navigate(BikeRentingScreen.Category.name) },
-                    onPreviousButtonClicked = {
-                        navController.navigate(BikeRentingScreen.Home.name)
-                    },
-
+                    onPreviousButtonClicked = { navController.popBackStack() }
                 )
             }
 
+            // --- CATEGORY SELECTION SCREEN ---
             composable(route = BikeRentingScreen.Category.name) {
                 CategoryScreen(
-                    shownCategory = uiState.currentCategories,
-                    selectedCategory = uiState.customerSelection.category,
-                    onCategoryChange = { newCategory -> viewModel.setCategory(newCategory)},
+                    uiState = uiState,
+                    onCategoryChange = { viewModel.setCategory(it) },
                     onHomeClicked = { navController.navigate(BikeRentingScreen.Home.name) },
                     onNextButtonClicked = { navController.navigate(BikeRentingScreen.Detail.name) },
-                    onPreviousButtonClicked = {
-                        navController.navigate(BikeRentingScreen.DateInfo.name)
-                    }
+                    onPreviousButtonClicked = { navController.popBackStack() }
                 )
             }
 
+            // --- BIKE & SIZE DETAIL SCREEN ---
             composable(route = BikeRentingScreen.Detail.name) {
                 DetailScreen(
-                    selectedCategory = uiState.customerSelection.category,
-                    powerType = uiState.customerSelection.showBikesOfType,
+                    uiState = uiState,
                     powerTypeGroup = viewModel.powerTypeOptions,
-                    onPowerTypeGroupChange = { newPowerType -> viewModel.setElBikeChoice(
-                        when (newPowerType) {
+                    onPowerTypeGroupChange = { option ->
+                        val type = when (option) {
                             "Non-Electrical" -> 1
                             "Electrical" -> 2
                             else -> 0
                         }
-                    )},
-                    shownBikeList = uiState.currentBikes,
-                    selectedBike = uiState.customerSelection.bike,
-                    onBikeChoiceChange = { newBike -> viewModel.setBike(newBike) },
-                    recommendedSize = uiState.recommendedBikeSize,
-                    shownBikeSizeList = uiState.currentBikeSizes,
-                    selectedBikeSize = uiState.customerSelection.bikeSize,
-                    onBikeSizeChange = { newBikeSize -> viewModel.setBikeSize(newBikeSize)},
+                        viewModel.setPowerType(type)
+                    },
+                    onBikeChoiceChange = { viewModel.setBike(it) },
+                    onBikeSizeChange = { viewModel.setBikeSize(it) },
                     onHomeClicked = { navController.navigate(BikeRentingScreen.Home.name) },
                     onNextButtonClicked = { navController.navigate(BikeRentingScreen.Summary.name) },
-                    onPreviousButtonClicked = {
-                        navController.navigate(BikeRentingScreen.Category.name)
-                    },
+                    onPreviousButtonClicked = { navController.popBackStack() }
                 )
             }
 
+            // --- SUMMARY SCREEN ---
             composable(route = BikeRentingScreen.Summary.name) {
                 SummaryScreen(
-                    customerSelection = uiState.customerSelection,
-                    priceTotal = uiState.priceTotal,
+                    uiState = uiState,
                     onHomeClicked = { navController.navigate(BikeRentingScreen.Home.name) },
                     onNextButtonClicked = { navController.navigate(BikeRentingScreen.Payment.name) },
-                    onPreviousButtonClicked = {
-                        navController.navigate(BikeRentingScreen.Detail.name)
-                    }
+                    onPreviousButtonClicked = { navController.popBackStack() }
                 )
             }
 
+            // --- PAYMENT SCREEN ---
             composable(route = BikeRentingScreen.Payment.name) {
                 PaymentScreen(
                     priceTotal = uiState.priceTotal,
-                    onHomeClicked = { navController.navigate(BikeRentingScreen.Home.name) },
-                    onPayButtonClicked = { navController.navigate(BikeRentingScreen.Home.name) },
-                    onPreviousButtonClicked = {
-                        navController.navigate(BikeRentingScreen.Detail.name)
-                    }
+                    onHomeClicked = {
+                        viewModel.resetSelection()
+                        navController.popBackStack(BikeRentingScreen.Home.name, inclusive = false)
+                    },
+                    onPayButtonClicked = {
+                        // Typically you'd process payment here
+                        viewModel.resetSelection()
+                        navController.popBackStack(BikeRentingScreen.Home.name, inclusive = false)
+                    },
+                    onPreviousButtonClicked = { navController.popBackStack() }
                 )
             }
         }
     }
 }
+

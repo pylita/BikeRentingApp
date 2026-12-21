@@ -1,14 +1,21 @@
 package com.example.bikerentingapp.model
 
 import androidx.annotation.DrawableRes
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class Bike(
-    val bikeCategory: BikeCategory,
+    val id: String,
+    val bikeCategoryId: String,
     val electric: Boolean = false,
-    val brand: Brand,
+    val brandId: String,
     val brandModel: String,
     val modelYear: Int,
     val pricePerDay: Double,
-    @DrawableRes
-    val imageResource: Int
+)
+
+@Serializable
+data class BikeWithBrand(
+    val bike: Bike,
+    val brand: Brand
 )

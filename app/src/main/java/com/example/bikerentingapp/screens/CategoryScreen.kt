@@ -27,11 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bikerentingapp.R
 import com.example.bikerentingapp.model.BikeCategory
+import com.example.bikerentingapp.ui.screens.BikeRentalUiState
 
 @Composable
 fun CategoryScreen(
-    shownCategory: List<BikeCategory>,
-    selectedCategory: BikeCategory,
+    uiState: BikeRentalUiState,
     onCategoryChange: (BikeCategory) -> Unit,
     onHomeClicked: () -> Unit,
     onNextButtonClicked: () -> Unit,
@@ -50,7 +50,7 @@ fun CategoryScreen(
         )
 
         LazyColumn {
-            items(shownCategory) { bikeCategory ->
+            items(uiState.currentCategories) { bikeCategory ->
                 Row(modifier = Modifier
                     .fillMaxWidth(0.8f)
                     .border( width = 1.dp, color = Color.Gray)
@@ -62,9 +62,9 @@ fun CategoryScreen(
                     )
                     ) {
                     Text(
-                        text = bikeCategory.toString(),
+                        text = bikeCategory.name,
                         fontSize = 25.sp,
-                        style = if (selectedCategory == bikeCategory) {
+                        style = if (uiState.customerSelection.category == bikeCategory) {
                             TextStyle(textDecoration = TextDecoration.Underline)
                         } else {
                             TextStyle(textDecoration = TextDecoration.None)

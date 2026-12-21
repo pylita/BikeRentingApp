@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -44,33 +48,33 @@ import com.example.bikerentingapp.R
 import com.example.bikerentingapp.model.Bike
 import com.example.bikerentingapp.model.BikeCategory
 import com.example.bikerentingapp.model.BikeSize
+import com.example.bikerentingapp.model.BikeSizeAdult
+import com.example.bikerentingapp.model.BikeSizeKid
+import com.example.bikerentingapp.model.BikeWithBrand
+import com.example.bikerentingapp.ui.screens.BikeRentalUiState
 
 @Composable
 fun DetailScreen(
-    selectedCategory: BikeCategory,
-    powerType: Int,
+    uiState: BikeRentalUiState,
     powerTypeGroup: List<String>,
     onPowerTypeGroupChange: (String) -> Unit,
-    shownBikeList: List<Bike>,
-    selectedBike: Bike,
-    onBikeChoiceChange: (Bike) -> Unit,
-    recommendedSize: BikeSize,
-    shownBikeSizeList: List<BikeSize>,
-    selectedBikeSize: BikeSize,
+    onBikeChoiceChange: (BikeWithBrand) -> Unit,
     onBikeSizeChange: (BikeSize) -> Unit,
     onHomeClicked: () -> Unit,
     onNextButtonClicked: () -> Unit,
     onPreviousButtonClicked: () -> Unit
 ) {
+    val selection = uiState.customerSelection
+    val selectedCategory = selection.category
+
     Column(
-        modifier = Modifier
-            .fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
-    ){
-
+    ) {
+        // 1. Category Title (Using the name from the data class)
         Text(
-            text = selectedCategory.toString(),
+            text = selectedCategory?.name ?: "",
             fontSize = 30.sp,
             modifier = Modifier.padding(20.dp)
         )
@@ -80,99 +84,79 @@ fun DetailScreen(
             fontSize = 20.sp
         )
 
-        // Radio Buttons
-        Row() {
+        // 2. Power Type Selection (All, Non-Electrical, Electrical)
+        Row {
             RadioButtonGroup(
-                selectedOption =
-                    when (powerType) {
-                        1 -> "Non-Electrical"
-                        2 -> "Electrical"
-                        else -> "All"
-                    },
+                selectedOption = powerTypeGroup[selection.showBikesOfType],
                 options = powerTypeGroup,
-                onOptionSelected = { option -> onPowerTypeGroupChange(option)}
+                onOptionSelected = onPowerTypeGroupChange
             )
         }
 
-        // Lazy column for showing bikes
+        // 3. Bike List (LazyColumn showing Bikes with their Brands)
         LazyColumn {
-            items(shownBikeList) { bike ->
-                Row(modifier = Modifier
-                    .fillMaxWidth(0.8f)
-                    .border(width = 1.dp, color = Color.Gray)
-                    .padding(10.dp)
-                    .clickable(
-                        onClick = {
-                            onBikeChoiceChange(bike)
-                        }
-                    )
+            items(uiState.currentBikes) { bikeWrap ->
+                val isSelected = selection.bikeWithBrand?.bike?.id == bikeWrap.bike.id
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth(0.8f)
+                        .padding(vertical = 4.dp)
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
+                            shape = MaterialTheme.shapes.small
+                        )
+                        .clickable { onBikeChoiceChange(bikeWrap) }
+                        .padding(10.dp)
                 ) {
                     Text(
-                        text = " ${bike.brand.name}, ${bike.brandModel} (${bike.brand.country})",
-                        fontSize = 20.sp,
-                        style = if (selectedBike == bike) {
-                            TextStyle(textDecoration = TextDecoration.Underline)
-                        } else {
-                            TextStyle(textDecoration = TextDecoration.None)
-                        }
+                        text = "${bikeWrap.brand.name} ${bikeWrap.bike.brandModel} (${bikeWrap.brand.country})",
+                        fontSize = 18.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Unspecified
                     )
                 }
             }
         }
 
-        // Recommend size:
+        // 4. Recommended Size Logic
         Text(
             text = stringResource(R.string.recommended_size_based_on_your_height),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(20.dp)
+            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
         )
 
-        if (selectedCategory != BikeCategory.KidsBike) {
+        uiState.recommendedBikeSize?.let { size ->
             Text(
-                text = "Frame: ${recommendedSize.frameSizeFrom} - ${recommendedSize.frameSizeTo} cm " + "(${recommendedSize.label})",
-                fontSize = 18.sp
-            )
-        } else {
-            Text(
-                text = "Wheel: ${recommendedSize.wheelSize}\"." +
-                        "Age: ${recommendedSize.ageFrom} - ${recommendedSize.ageTo} år." +
-                        "Height: ${recommendedSize.heightFrom} - ${recommendedSize.heightTo} cm.",
-                fontSize = 18.sp
+                text = formatSizeText(size),
+                fontSize = 16.sp,
+                color = MaterialTheme.colorScheme.secondary
             )
         }
 
-
-        // Dropdown menu for size
+        // 5. Size Dropdown Menu
         BikeSizeDropdownMenu(
-            modifier = Modifier,
-            selectedCategory = selectedCategory,
-            selectedOption = selectedBikeSize,
-            options = shownBikeSizeList,
-            onOptionSelected = onBikeSizeChange)
+            options = uiState.currentBikeSizes,
+            selectedOption = selection.bikeSize,
+            onOptionSelected = onBikeSizeChange
+        )
 
-
-        // Navigation buttons
-        Row(){
-            Button(
-                modifier = Modifier
-                    .weight(1f),
-                onClick = onHomeClicked
-            ) {
+        // 6. Navigation buttons
+        Row(modifier = Modifier.padding(16.dp)) {
+            Button(modifier = Modifier.weight(1f), onClick = onHomeClicked) {
                 Text(stringResource(R.string.home))
             }
-            Button(
-                modifier = Modifier
-                    .weight(1f),
-                onClick = onPreviousButtonClicked
-            ) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(modifier = Modifier.weight(1f), onClick = onPreviousButtonClicked) {
                 Text(stringResource(R.string.previous))
             }
+            Spacer(modifier = Modifier.width(8.dp))
             Button(
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("detailNextButton"),
-                onClick = onNextButtonClicked
+                modifier = Modifier.weight(1f).testTag("detailNextButton"),
+                onClick = onNextButtonClicked,
+                // Optional: Disable if no bike is selected
+                enabled = selection.bikeWithBrand != null
             ) {
                 Text(stringResource(R.string.next))
             }
@@ -182,93 +166,43 @@ fun DetailScreen(
 
 @Composable
 fun BikeSizeDropdownMenu(
-    modifier: Modifier = Modifier,
-    selectedCategory: BikeCategory,
-    selectedOption: BikeSize,
     options: List<BikeSize>,
+    selectedOption: BikeSize?,
     onOptionSelected: (BikeSize) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false)}
+    var expanded by remember { mutableStateOf(false) }
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth(0.9f)
             .padding(16.dp)
-            .background(color = MaterialTheme.colorScheme.primaryContainer)
+            .background(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.small
+            )
+            .clickable { expanded = !expanded }
+            .padding(12.dp)
     ) {
-        Row() {
-            IconButton(onClick = {
-                expanded = !expanded }
-            ) {
-                Text(
-                    text = if (expanded) "▲" else "▼",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            if (selectedCategory != BikeCategory.KidsBike) {
-                Text(
-                    text = stringResource( R.string.frame_size_cm, selectedOption.frameSizeFrom, selectedOption.frameSizeTo, selectedOption.label ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            expanded = !expanded
-                        }
-                        .padding(start = 0.dp, top = 12.dp, bottom = 12.dp)
-                )
-            } else {
-                Text(
-                    text = stringResource(
-                        R.string.wheel_age_r_height_cm,
-                        selectedOption.wheelSize,
-                        selectedOption.ageFrom,
-                        selectedOption.ageTo,
-                        selectedOption.heightFrom,
-                        selectedOption.heightTo
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            expanded = !expanded
-                        }
-                        .padding(start = 0.dp, top = 12.dp, bottom = 12.dp)
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (selectedOption != null) formatSizeText(selectedOption) else "Select a size",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null
+            )
         }
+
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(0.8f)
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = {
-                        if (selectedCategory != BikeCategory.KidsBike) {
-                            Text(
-                                text = stringResource( R.string.frame_size_cm, option.frameSizeFrom, option.frameSizeTo, option.label ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 0.dp, top = 12.dp, bottom = 12.dp)
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(
-                                    R.string.wheel_age_r_height_cm,
-                                    option.wheelSize,
-                                    option.ageFrom,
-                                    option.ageTo,
-                                    option.heightFrom,
-                                    option.heightTo
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 0.dp, top = 12.dp, bottom = 12.dp)
-                            )
-                        }
-                    },
+                    text = { Text(text = formatSizeText(option)) },
                     onClick = {
                         onOptionSelected(option)
                         expanded = false
@@ -276,5 +210,33 @@ fun BikeSizeDropdownMenu(
                 )
             }
         }
+    }
+}
+
+/**
+ * Helper function to format size strings based on whether they are Adult or Kid sizes.
+ */
+@Composable
+private fun formatSizeText(size: BikeSize): String {
+    return when (size) {
+        is BikeSizeAdult -> {
+            stringResource(
+                R.string.frame_size_cm,
+                size.frameSizeFrom,
+                size.frameSizeTo,
+                size.label
+            )
+        }
+        is BikeSizeKid -> {
+            stringResource(
+                R.string.wheel_age_r_height_cm,
+                size.wheelSize,
+                size.ageFrom,
+                size.ageTo,
+                size.heightFrom,
+                size.heightTo
+            )
+        }
+        else -> "Unknown Size"
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,182 +21,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bikerentingapp.R
 import com.example.bikerentingapp.model.BikeCategory
+import com.example.bikerentingapp.model.BikeSizeAdult
+import com.example.bikerentingapp.model.BikeSizeKid
+import com.example.bikerentingapp.ui.screens.BikeRentalUiState
 import com.example.bikerentingapp.ui.screens.CustomerSelection
 
 @Composable
 fun SummaryScreen(
-    customerSelection: CustomerSelection,
-    priceTotal: Double,
+    uiState: BikeRentalUiState,
     onHomeClicked: () -> Unit,
     onNextButtonClicked: () -> Unit,
     onPreviousButtonClicked: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ){
-        Text(
-            text = stringResource(R.string.summary),
-            fontSize = 30.sp
-        )
-        Text(
-            text = stringResource(R.string.control_your_choice_before_you_go_to_payment),
-            fontSize = 18.sp
-        )
+    val selection = uiState.customerSelection
+    val bikeWrap = selection.bikeWithBrand
 
-        Box(
-            modifier = Modifier
-                .padding(10.dp)
-                .fillMaxWidth(0.9f)
-                .background(color = MaterialTheme.colorScheme.secondaryContainer)
-        ) {
-            Column (
-                modifier = Modifier
-                    .padding(5.dp)
-                    .fillMaxWidth(0.9f)
-            ){
-                Column (
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ) {
-                    Text(
-                        text = stringResource(R.string.bike_brand),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = customerSelection.bike.brand.name,
-                        fontSize = 15.sp
-                    )
-                }
-                Column (
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ){
-                    Text(
-                        text = stringResource(R.string.model),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = customerSelection.bike.brandModel,
-                        fontSize = 15.sp
-                    )
-                }
-                Column (
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ) {
-                    Text(
-                        text = stringResource(R.string.electric),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = customerSelection.bike.electric.toString(),
-                        fontSize = 15.sp
-                    )
-                }
-                Column (
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ) {
-                    Text(
-                        text = stringResource(R.string.size),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (customerSelection.category != BikeCategory.KidsBike) {
-                        Text(
-                            text = stringResource(
-                                R.string.frame_size_cm,
-                                customerSelection.bikeSize.frameSizeFrom,
-                                customerSelection.bikeSize.frameSizeTo,
-                                customerSelection.bikeSize.label ),
-                            fontSize = 15.sp
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(
-                                R.string.wheel_age_r_height_cm,
-                                customerSelection.bikeSize.wheelSize,
-                                customerSelection.bikeSize.ageFrom,
-                                customerSelection.bikeSize.ageTo,
-                                customerSelection.bikeSize.heightFrom,
-                                customerSelection.bikeSize.heightTo),
-                            fontSize = 15.sp
-                        )
-                    }
-                }
-                Column (
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ) {
-                    Text(
-                        text = stringResource(R.string.rent_date_from),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = customerSelection.startDate.toString(),
-                        fontSize = 15.sp
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ) {
-                    Text(
-                        text = stringResource(R.string.number_of_days),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = customerSelection.numberOfDays.toString(),
-                        fontSize = 15.sp
-                    )
-                }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Summary", fontSize = 30.sp)
 
-                HorizontalDivider(thickness = 1.dp, color = Color.Gray)
+        Card(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                SummaryItem(label = "Bike Brand", value = "${bikeWrap?.brand?.name}")
+                SummaryItem(label = "Model", value = "${bikeWrap?.bike?.brandModel}")
+                SummaryItem(label = "Electric", value = if (bikeWrap?.bike?.electric == true) "Yes" else "No")
 
-                Row (
-                    modifier = Modifier
-                        .padding(5.dp)
-                        .fillMaxWidth(0.9f)
-                ){
-                    Text(
-                        text = stringResource(R.string.total_price),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = priceTotal.toString(),
-                        fontSize = 15.sp
-                    )
+                // Polymorphic size display
+                val size = selection.bikeSize
+                val sizeText = when (size) {
+                    is BikeSizeAdult -> "Frame: ${size.frameSizeFrom}-${size.frameSizeTo} cm (${size.label})"
+                    is BikeSizeKid -> "Wheel: ${size.wheelSize}\", Age: ${size.ageFrom}-${size.ageTo}"
+                    else -> "Not selected"
                 }
+                SummaryItem(label = "Size", value = sizeText)
+                SummaryItem(label = "Start From", value = uiState.customerSelection.startDate.toString() )
+                SummaryItem(label = "Duration", value = "${selection.numberOfDays} days")
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SummaryItem(label = "Total Price", value = "$${uiState.priceTotal}", isBold = true)
             }
-
         }
-
-        // Navigation Buttons
+        //BottomNavRow(onHomeClicked, onPreviousButtonClicked, onNextButtonClicked)
         Row(){
             Button(
                 modifier = Modifier
                     .weight(1f),
-                // the button is enabled when the user makes a selection
-                //enabled = selectedValue.isNotEmpty(),
                 onClick = onHomeClicked
             ) {
                 Text(stringResource(R.string.home))
@@ -203,8 +76,6 @@ fun SummaryScreen(
             Button(
                 modifier = Modifier
                     .weight(1f),
-                // the button is enabled when the user makes a selection
-                //enabled = selectedValue.isNotEmpty(),
                 onClick = onPreviousButtonClicked
             ) {
                 Text(stringResource(R.string.previous))
@@ -212,12 +83,23 @@ fun SummaryScreen(
             Button(
                 modifier = Modifier
                     .weight(1f),
-                // the button is enabled when the user makes a selection
-                //enabled = selectedValue.isNotEmpty(),
                 onClick = onNextButtonClicked
             ) {
                 Text(stringResource(R.string.next))
             }
         }
+    }
+}
+
+@Composable
+fun SummaryItem(label: String, value: String, isBold: Boolean = false) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = label, fontWeight = FontWeight.Light)
+        Text(
+            text = value,
+            fontWeight = if (isBold) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.End
+        )
     }
 }

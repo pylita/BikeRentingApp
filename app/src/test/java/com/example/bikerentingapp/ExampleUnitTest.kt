@@ -1,6 +1,5 @@
 package com.example.bikerentingapp
 
-import com.example.bikerentingapp.data.DataSource
 import com.example.bikerentingapp.model.Bike
 import com.example.bikerentingapp.viewmodel.BikeRentalViewModel
 import org.junit.Test

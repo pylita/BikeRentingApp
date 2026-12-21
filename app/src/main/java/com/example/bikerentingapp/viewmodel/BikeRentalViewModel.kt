@@ -1,279 +1,221 @@
 package com.example.bikerentingapp.viewmodel
 
+import android.util.Log
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.bikerentingapp.R
-import com.example.bikerentingapp.data.DataSource
 import com.example.bikerentingapp.model.Bike
 import com.example.bikerentingapp.model.BikeCategory
 import com.example.bikerentingapp.model.BikeSize
+import com.example.bikerentingapp.model.BikeSizeAdult
+import com.example.bikerentingapp.model.BikeSizeKid
+import com.example.bikerentingapp.model.BikeWithBrand
+import com.example.bikerentingapp.model.Brand
+import com.example.bikerentingapp.repository.BikeRepository
 import com.example.bikerentingapp.ui.screens.BikeRentalUiState
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.Date
+import javax.inject.Inject
 
-class BikeRentalViewModel: ViewModel()  {
-    // Datasource som inneholder alle syklene, kategoriene og størrelsene:
-    val dataSource: DataSource = DataSource()
+@HiltViewModel
+class BikeRentalViewModel @Inject constructor(
+    private val repository: BikeRepository
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BikeRentalUiState())
     val uiState: StateFlow<BikeRentalUiState> = _uiState.asStateFlow()
 
-    val ageOptions = listOf<String>("Adult", "Child")
-    val powerTypeOptions = listOf<String>("All", "Non-Electrical", "Electrical")
+    val ageOptions = listOf("Adult", "Child")
+    val powerTypeOptions = listOf("All", "Non-Electrical", "Electrical")
 
     init {
-        setDefaultHeight()
-        updateCategories()
-        updateBikes()
-        updateBikeSizes()
-        updatePriceTotal()
+        loadInitialData()
     }
 
-    fun setStartDate(newDate: Date) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    startDate = newDate
-                )
-            )
-        }
-    }
+    private fun loadInitialData() {
+        viewModelScope.launch {
+            try {
+                repository.loadData()
 
-    fun setNumOfDays(duration: Int) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    numberOfDays = duration
-                )
-            )
-        }
-        updatePriceTotal()
-    }
+                Log.d("BikeVM", "Categories: ${repository.bikeCategories.size}")
+                Log.d("BikeVM", "Road bikes: ${repository.roadBikes.size}")
+                // Use IDs from your JSON (5 = KidsBike)
+                val defaultCategory = repository.bikeCategories.firstOrNull { it.id != "5" }
 
-    fun setHeight(newHeight: Int) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    height = newHeight
-                )
-            )
-        }
-        updateBikeSizes()
-    }
+                _uiState.update { it.copy(
+                    currentCategories = repository.bikeCategories,
+                    customerSelection = it.customerSelection.copy(category = defaultCategory)
+                )}
 
-
-    fun setIsAdult(isAdult: Boolean) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    isAdult = isAdult
-                )
-            )
-        }
-        setDefaultHeight()
-        updateCategories()
-        updatePriceTotal()
-    }
-
-    fun setAge(newAge: Int) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    age = newAge
-                )
-            )
+                updateBikes()
+                updateBikeSizes()
+                updatePriceTotal()
+            } catch (e: Exception) {
+                Log.e("BikeVM", "Error loading data", e)
+            }
         }
     }
 
     fun setCategory(newCategory: BikeCategory) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    category = newCategory
-                )
-            )
-        }
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(category = newCategory)) }
         updateBikes()
         updateBikeSizes()
     }
 
-    fun updateCategories() {
-        _uiState.update {currentState ->
-
-            val isAdult = currentState.customerSelection.isAdult
-
-            val categories = if (isAdult) {
-                BikeCategory.entries.filter { it != BikeCategory.KidsBike }
-            } else {
-                listOf(BikeCategory.KidsBike)
-            }
-
-            currentState.copy(
-                currentCategories = categories
-            )
-        }
-    }
-
-    fun setDefaultHeight() {
-        _uiState.update {currentState ->
-
-            val isAdult = currentState.customerSelection.isAdult
-
-            val defaultHeight = if (isAdult) {
-                175
-            } else {
-                120
-            }
-
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    height = defaultHeight
-                )
-            )
-        }
-    }
-
-    fun setElBikeChoice(powerType: Int) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    showBikesOfType = powerType
-                )
-            )
-        }
-        updateBikes()
-        updateBikeSizes()
-        updatePriceTotal()
-    }
-
-
+    // MAPS IDs to Objects: Converts Bike (brandId: "1") to BikeWithBrand (Trek)
     fun updateBikes() {
-        _uiState.update { currentState ->
+        val selection = _uiState.value.customerSelection
+        val catId = selection.category?.id ?: "1"
 
-            val category = currentState.customerSelection.category
-            val powerType = currentState.customerSelection.showBikesOfType
-
-            val bikesFromCategory = when (category) {
-                BikeCategory.Road -> dataSource.roadBikes
-                BikeCategory.Mountain -> dataSource.mountainBikes
-                BikeCategory.Hybrid -> dataSource.hybridBikes
-                BikeCategory.Gravel -> dataSource.gravelBikes
-                else -> dataSource.kidsBikes
-            }
-
-            val filteredBikes = when (powerType) {
-                1 -> bikesFromCategory.filter { !it.electric }
-                2 -> bikesFromCategory.filter { it.electric }
-                else -> bikesFromCategory
-            }
-
-
-            currentState.copy(
-                currentBikes = filteredBikes
-            )
-
-        }
-    }
-
-    fun setBike(newBike: Bike) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    bike = newBike
-                )
-            )
+        val rawList = when (catId) {
+            "1" -> repository.roadBikes
+            "2" -> repository.mountainBikes
+            "3" -> repository.hybridBikes
+            "4" -> repository.gravelBikes
+            else -> repository.kidsBikes
         }
 
-        updatePriceTotal()
+        val filtered = rawList.filter { bike ->
+            when (selection.showBikesOfType) {
+                1 -> !bike.electric
+                2 -> bike.electric
+                else -> true
+            }
+        }.map { bike ->
+            // Join Bike with its Brand info
+            val brand = repository.brands.find { it.id == bike.brandId } ?: Brand(
+                "0",
+                "Unknown",
+                ""
+            )
+            BikeWithBrand(bike, brand)
+        }
+
+        _uiState.update { it.copy(currentBikes = filtered) }
     }
 
     fun updateBikeSizes() {
-        _uiState.update { currentState ->
+        val selection = _uiState.value.customerSelection
+        val catId = selection.category?.id ?: "1"
 
-            val category = currentState.customerSelection.category
-
-            val userHeight = currentState.customerSelection.height
-
-            val bikeSizeList = when (category) {
-                BikeCategory.Road -> dataSource.roadBikeSizes
-                BikeCategory.Mountain -> dataSource.mountainBikeSizes
-                BikeCategory.Hybrid -> dataSource.hybridBikeSizes
-                BikeCategory.Gravel -> dataSource.gravelBikeSizes
-                else -> dataSource.kidsBikeSizes
-            }
-
-            val sizeRecommendation = sizeRecommendation(userHeight, bikeSizeList)
-
-            currentState.copy(
-                currentBikeSizes = bikeSizeList,
-                recommendedBikeSize = sizeRecommendation,
-                customerSelection = currentState.customerSelection.copy(
-                    bikeSize = sizeRecommendation
-                )
-            )
-        }
-    }
-
-    fun sizeRecommendation(userHeight: Int,bikeSizeList: List<BikeSize>): BikeSize{
-        var recommendedSize: BikeSize = bikeSizeList.first()
-
-        for (bikeSize in bikeSizeList) {
-            if((bikeSize.heightFrom <= userHeight) && (userHeight < bikeSize.heightTo)) {
-                recommendedSize = bikeSize
-            }
-            else if(userHeight > bikeSize.heightTo){
-                recommendedSize = bikeSizeList.last()
+        val sizeList: List<BikeSize> = if (catId == "5") repository.kidsBikeSizes else {
+            when (catId) {
+                "1" -> repository.roadBikeSizes
+                "2" -> repository.mountainBikeSizes
+                "3" -> repository.hybridBikeSizes
+                else -> repository.gravelBikeSizes
             }
         }
 
-        return recommendedSize
+        val recommended = sizeRecommendation(selection.height, sizeList)
+
+        _uiState.update { it.copy(
+            currentBikeSizes = sizeList,
+            recommendedBikeSize = recommended,
+            customerSelection = it.customerSelection.copy(bikeSize = recommended)
+        )}
     }
 
-    fun setBikeSize(newBikeSize: BikeSize) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                customerSelection = currentState.customerSelection.copy(
-                    bikeSize = newBikeSize
-                )
-            )
-        }
+    private fun sizeRecommendation(userHeight: Int, list: List<BikeSize>): BikeSize? {
+        if (list.isEmpty()) return null
+        return list.find { userHeight in it.heightFrom until it.heightTo } ?: list.last()
     }
 
+    // Logic for price calculation based on JSON fields
     fun updatePriceTotal() {
-        _uiState.update { currentState ->
+        _uiState.update { state ->
+            val bike = state.customerSelection.bikeWithBrand?.bike
+            val days = state.customerSelection.numberOfDays
+            if (bike == null) return@update state
 
-            val isElBike = currentState.customerSelection.bike.electric
-            val isAdult = currentState.customerSelection.isAdult
-            val numOfDays = currentState.customerSelection.numberOfDays
-
-            val basePricePerDay = 70
-            var finalPrice = (basePricePerDay * numOfDays).toDouble()
-
-            // Electrical bike price: finalPrice * 1.5
-            if (isElBike) {
-                finalPrice *= 1.5
-            }
-            // Kid bike price: finalPrice * 0.7
-            if (!isAdult) {
-                finalPrice *= 0.7
-            }
-
-            currentState.copy(
-                priceTotal = finalPrice
-            )
+            var price = bike.pricePerDay * days
+            // Custom business logic can still apply here
+            state.copy(priceTotal = price)
         }
     }
+
+    // Add setters for UI
+    fun setAge(newAge: Int) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(age = newAge)) }
+    }
+
 
     fun resetSelection() {
-        _uiState.value = BikeRentalUiState()
-        updateCategories()
+        // Resets UI State to default values
+        _uiState.value = BikeRentalUiState(
+            currentCategories = repository.bikeCategories // Keep the loaded categories
+        )
+        // Re-run defaults
+        val defaultCategory = repository.bikeCategories.firstOrNull { it.id != "5" }
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(category = defaultCategory)) }
         updateBikes()
         updateBikeSizes()
         updatePriceTotal()
     }
+    fun setBike(choice: BikeWithBrand) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(bikeWithBrand = choice)) }
+        updatePriceTotal()
+    }
+
+    fun setHeight(h: Int) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(height = h)) }
+        updateBikeSizes()
+    }
+
+    fun setStartDate(d: java.util.Date) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(startDate = d)) }
+    }
+
+    fun setNumOfDays(n: Int) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(numberOfDays = n)) }
+        updatePriceTotal()
+    }
+
+    fun setPowerType(type: Int) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(showBikesOfType = type)) }
+        updateBikes()
+    }
+
+    fun setBikeSize(s: BikeSize) {
+        _uiState.update { it.copy(customerSelection = it.customerSelection.copy(bikeSize = s)) }
+    }
+
+    fun setIsAdult(isAdult: Boolean) {
+        _uiState.update { state ->
+            state.copy(
+                customerSelection = state.customerSelection.copy(
+                    isAdult = isAdult,
+                    height = if (isAdult) 175 else 120,
+                )
+            )
+        }
+
+        val filteredCategories = if (isAdult) {
+            repository.bikeCategories.filter { it.id != "5" } // remove Kids
+        } else {
+            repository.bikeCategories.filter { it.id == "5" } // only Kids
+        }
+
+        val newCategory = filteredCategories.firstOrNull()
+
+        _uiState.update {
+            it.copy(
+                currentCategories = filteredCategories,
+                customerSelection = it.customerSelection.copy(category = newCategory)
+            )
+        }
+
+        // Keep rest of logic
+        updateBikes()
+        updateBikeSizes()
+    }
 }
+

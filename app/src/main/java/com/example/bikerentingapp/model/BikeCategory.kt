@@ -1,9 +1,16 @@
 package com.example.bikerentingapp.model
 
-enum class BikeCategory {
+import kotlinx.serialization.Serializable
+
+/*enum class BikeCategory {
     Road,
     Mountain,
     Hybrid,
     Gravel,
     KidsBike
-}
+}*/
+@Serializable
+data class BikeCategory (
+    val id: String,
+    val name: String
+)

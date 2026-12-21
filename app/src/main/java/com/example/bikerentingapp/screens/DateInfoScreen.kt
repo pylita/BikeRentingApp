@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.bikerentingapp.R
+import com.example.bikerentingapp.ui.screens.BikeRentalUiState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -40,16 +41,12 @@ import java.util.Locale
 
 @Composable
 fun DateInfoScreen(
-    selectedDate: Date,
+    uiState: BikeRentalUiState,
     onDateChange: (Date) -> Unit,
-    numOfDays: Int,
     onDurationChange: (Int) -> Unit,
-    isAdult: Boolean,
     ageGroup: List<String>,
     onAgeGroupChange: (String) -> Unit,
-    kidAge: Int,
     onAgeChange: (Int) -> Unit,
-    height: Int,
     onHeightChange: (Int) -> Unit,
     onHomeClicked: () -> Unit,
     onNextButtonClicked: () -> Unit,
@@ -59,7 +56,6 @@ fun DateInfoScreen(
     val dateFormatter = remember {
         SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
     }
-    //val dateTimeFormatter = remember { SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
@@ -76,11 +72,11 @@ fun DateInfoScreen(
             text = stringResource(R.string.rent_from_date),
             fontSize = 20.sp
         )
-        DateSelector(modifier = Modifier, true, dateFormatter, initialDate = selectedDate, onDateSelected = { newDate -> onDateChange(newDate)} )
+        DateSelector(modifier = Modifier, true, dateFormatter, initialDate = uiState.customerSelection.startDate, onDateSelected = { newDate -> onDateChange(newDate)} )
 
         // Number of Days input field:
         OutlinedTextField(
-            value = if (numOfDays == 0) "" else numOfDays.toString(),
+            value = if (uiState.customerSelection.numberOfDays == 0) "" else uiState.customerSelection.numberOfDays.toString(),
             onValueChange = { input ->
                 if (input.isEmpty()) {
                     onDurationChange(0)
@@ -100,16 +96,16 @@ fun DateInfoScreen(
         // Show age input field when Kid is chosen
         Row() {
             RadioButtonGroup(
-                selectedOption = if (isAdult) "Adult" else "Child",
+                selectedOption = if (uiState.customerSelection.isAdult) "Adult" else "Child",
                 options = ageGroup,
                 onOptionSelected = { option -> onAgeGroupChange(option)}
             )
         }
 
         // Age input field for kids:
-        if (!isAdult) {
+        if (!uiState.customerSelection.isAdult) {
             OutlinedTextField(
-                value = if (kidAge == 0) "" else kidAge.toString(),
+                value = if (uiState.customerSelection.age == 0) "" else uiState.customerSelection.age.toString(),
                 onValueChange = { input ->
                     if (input.isEmpty()) {
                         onAgeChange(0)
@@ -125,7 +121,7 @@ fun DateInfoScreen(
         }
         // Height input field:
         OutlinedTextField(
-            value = if (height == 0) "" else height.toString(),
+            value = if (uiState.customerSelection.height == 0) "" else uiState.customerSelection.height.toString(),
             onValueChange = { input ->
                 if (input.isEmpty()) {
                     onHeightChange(0)
